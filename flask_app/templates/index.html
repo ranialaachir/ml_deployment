@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prédiction Quintile — ENCDM 2014</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e0e0e0;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.6rem;
+      margin-bottom: 0.4rem;
+      color: #ffffff;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #888;
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    /* ── Sections ── */
+    .section {
+      background: #1a1d27;
+      border: 1px solid #2a2d3a;
+      border-radius: 12px;
+      padding: 1.4rem 1.6rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .section h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #7c83ff;
+      margin-bottom: 1rem;
+    }
+
+    /* ── Grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 0.8rem;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: #999;
+      margin-bottom: 0.3rem;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      background: #0f1117;
+      border: 1px solid #2a2d3a;
+      border-radius: 6px;
+      padding: 0.45rem 0.7rem;
+      color: #e0e0e0;
+      font-size: 0.88rem;
+      transition: border-color 0.2s;
+    }
+
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: #7c83ff;
+    }
+
+    /* ── Button ── */
+    button#predict-btn {
+      display: block;
+      width: 100%;
+      padding: 0.9rem;
+      background: #7c83ff;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      margin-top: 0.4rem;
+    }
+
+    button#predict-btn:hover  { background: #6670ff; }
+    button#predict-btn:active { transform: scale(0.98); }
+    button#predict-btn:disabled { background: #444; cursor: not-allowed; }
+
+    /* ── Result card ── */
+    #result {
+      display: none;
+      background: #1a1d27;
+      border-radius: 12px;
+      padding: 1.6rem;
+      margin-top: 1.2rem;
+      border-left: 5px solid #7c83ff;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; } }
+
+    #result .quintile-label {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+
+    #result .description {
+      color: #aaa;
+      font-size: 0.9rem;
+      margin-bottom: 1.2rem;
+    }
+
+    /* ── Probability bars ── */
+    .prob-bars { display: flex; flex-direction: column; gap: 0.5rem; }
+
+    .prob-row {
+      display: grid;
+      grid-template-columns: 40px 1fr 48px;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.82rem;
+    }
+
+    .bar-bg {
+      background: #2a2d3a;
+      border-radius: 4px;
+      height: 10px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+
+    .prob-val { color: #ccc; text-align: right; }
+
+    /* ── Error ── */
+    #error {
+      display: none;
+      background: #2d1a1a;
+      border: 1px solid #d62728;
+      border-radius: 8px;
+      padding: 1rem;
+      color: #ff6b6b;
+      margin-top: 1rem;
+      font-size: 0.88rem;
+    }
+
+    .upload-btn {
+    display: inline-block;
+    background: #2a2d3a;
+    border: 1px dashed #7c83ff;
+    border-radius: 8px;
+    padding: 0.6rem 1.2rem;
+    cursor: pointer;
+    font-size: 0.88rem;
+    color: #7c83ff;
+    transition: background 0.2s;
+    }
+    .upload-btn:hover { background: #32364a; }
+
+    table#batch-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    }
+    table#batch-table th {
+    background: #0f1117;
+    color: #7c83ff;
+    padding: 0.6rem 0.8rem;
+    text-align: left;
+    font-weight: 600;
+    border-bottom: 1px solid #2a2d3a;
+    }
+    table#batch-table td {
+    padding: 0.55rem 0.8rem;
+    border-bottom: 1px solid #1e2130;
+    vertical-align: middle;
+    }
+    table#batch-table tr:hover td { background: #1e2130; }
+
+    .q-badge {
+    display: inline-block;
+    padding: 0.25rem 0.7rem;
+    border-radius: 20px;
+    font-weight: 600;
+    font-size: 0.78rem;
+    color: #fff;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <h1>🇲🇦 Prédiction du Quintile de Dépenses</h1>
+  <p class="subtitle">Modèle Gradient Boosting · ENCDM Maroc 2014 · HCP</p>
+
+  <!-- SECTION 1 : Dépenses annuelles par tête (DH) -->
+  <div class="section">
+    <h2>💰 Dépenses annuelles par tête (DAP en DH)</h2>
+    <div class="grid">
+      <div class="field"><label>DAP Total</label>
+        <input type="number" id="DAP" value="10000" min="0"></div>
+      <div class="field"><label>Alimentation (G1)</label>
+        <input type="number" id="DAP_G1" value="4500" min="0"></div>
+      <div class="field"><label>Céréales (G01)</label>
+        <input type="number" id="DAP_G01" value="900" min="0"></div>
+      <div class="field"><label>Viandes (G02)</label>
+        <input type="number" id="DAP_G02" value="600" min="0"></div>
+      <div class="field"><label>Poissons (G03)</label>
+        <input type="number" id="DAP_G03" value="400" min="0"></div>
+      <div class="field"><label>Huiles (G04)</label>
+        <input type="number" id="DAP_G04" value="800" min="0"></div>
+      <div class="field"><label>Lait/œufs (G05)</label>
+        <input type="number" id="DAP_G05" value="400" min="0"></div>
+      <div class="field"><label>Fruits (G06)</label>
+        <input type="number" id="DAP_G06" value="300" min="0"></div>
+      <div class="field"><label>Légumes (G07)</label>
+        <input type="number" id="DAP_G07" value="300" min="0"></div>
+      <div class="field"><label>Sucre (G08)</label>
+        <input type="number" id="DAP_G08" value="200" min="0"></div>
+      <div class="field"><label>Café/thé (G09)</label>
+        <input type="number" id="DAP_G09" value="200" min="0"></div>
+      <div class="field"><label>Boissons/tabac (G2)</label>
+        <input type="number" id="DAP_G2" value="200" min="0"></div>
+      <div class="field"><label>Habillement (G3)</label>
+        <input type="number" id="DAP_G3" value="1200" min="0"></div>
+      <div class="field"><label>Logement/énergie (G4)</label>
+        <input type="number" id="DAP_G4" value="1500" min="0"></div>
+      <div class="field"><label>Équipement (G5)</label>
+        <input type="number" id="DAP_G5" value="400" min="0"></div>
+      <div class="field"><label>Textile maison (G52)</label>
+        <input type="number" id="DAP_G52" value="200" min="0"></div>
+      <div class="field"><label>Santé totale (G6)</label>
+        <input type="number" id="DAP_G6" value="300" min="0"></div>
+      <div class="field"><label>Médicaments (G61)</label>
+        <input type="number" id="DAP_G61" value="200" min="0"></div>
+      <div class="field"><label>Hospitalisation (G63)</label>
+        <input type="number" id="DAP_G63" value="100" min="0"></div>
+      <div class="field"><label>Transport (G7)</label>
+        <input type="number" id="DAP_G7" value="600" min="0"></div>
+      <div class="field"><label>Loisirs (G8)</label>
+        <input type="number" id="DAP_G8" value="200" min="0"></div>
+      <div class="field"><label>Enseignement (G85)</label>
+        <input type="number" id="DAP_G85" value="150" min="0"></div>
+      <div class="field"><label>Resto/Hôtels (G9)</label>
+        <input type="number" id="DAP_G9" value="200" min="0"></div>
+      <div class="field"><label>Restaurants (G91)</label>
+        <input type="number" id="DAP_G91" value="150" min="0"></div>
+      <div class="field"><label>Hôtels/voyages (G92)</label>
+        <input type="number" id="DAP_G92" value="50" min="0"></div>
+    </div>
+  </div>
+
+  <!-- SECTION 2 : Profil socio-démographique -->
+  <div class="section">
+    <h2>👤 Profil du chef de ménage</h2>
+    <div class="grid">
+      <div class="field"><label>Taille du ménage</label>
+        <input type="number" id="taille_menage" value="4" min="1" max="20"></div>
+      <div class="field"><label>Âge du CM</label>
+        <input type="number" id="age_cm" value="45" min="16" max="98"></div>
+      <div class="field"><label>Milieu</label>
+        <select id="milieu">
+          <option value="1">Urbain</option>
+          <option value="2">Rural</option>
+        </select></div>
+      <div class="field"><label>Sexe du CM</label>
+        <select id="sexe_cm">
+          <option value="1">Homme</option>
+          <option value="2">Femme</option>
+        </select></div>
+      <div class="field"><label>Niveau scolaire</label>
+        <select id="niveau_scolaire_cm">
+          <option value="0">Sans</option>
+          <option value="1">Préscolaire</option>
+          <option value="2">Primaire</option>
+          <option value="3">Collège</option>
+          <option value="4">Lycée</option>
+          <option value="5">Supérieur</option>
+          <option value="6">Autre</option>
+        </select></div>
+      <div class="field"><label>Type d'activité</label>
+        <select id="type_activite_cm">
+          <option value="1">Salarié</option>
+          <option value="2">Indépendant</option>
+          <option value="4">Aide familiale</option>
+          <option value="7">Femme au foyer</option>
+          <option value="8">Retraité</option>
+          <option value="9">Chômeur</option>
+          <option value="10">Étudiant</option>
+        </select></div>
+      <div class="field"><label>Secteur d'activité</label>
+        <select id="secteur_activite_cm">
+          <option value="0">Sans activité</option>
+          <option value="1">Agriculture</option>
+          <option value="2">Industrie</option>
+          <option value="3">BTP</option>
+          <option value="4">Commerce</option>
+          <option value="5">Services</option>
+          <option value="9">Autre</option>
+        </select></div>
+    </div>
+  </div>
+
+    <!-- SECTION 3 : Import CSV -->
+    <div class="section">
+    <h2>📂 Import CSV — Prédiction en batch</h2>
+    <p style="color:#888; font-size:0.82rem; margin-bottom:1rem;">
+        Le CSV doit contenir les mêmes colonnes que le formulaire 
+        (DAP, DAP_G1, DAP_G01 ... taille_menage, age_cm, milieu, etc.)
+    </p>
+
+    <div style="display:flex; gap:1rem; align-items:center; flex-wrap:wrap;">
+        <label class="upload-btn" for="csv-input">
+        📁 Choisir un fichier CSV
+        <input type="file" id="csv-input" accept=".csv"
+                onchange="handleCSV(this)" style="display:none">
+        </label>
+        <span id="csv-filename" style="color:#888; font-size:0.85rem;">
+        Aucun fichier sélectionné
+        </span>
+        <a id="download-sample" href="#" onclick="downloadSample()"
+        style="color:#7c83ff; font-size:0.82rem; margin-left:auto;">
+        ⬇ Télécharger un exemple CSV
+        </a>
+    </div>
+
+    <!-- Tableau résultats batch -->
+    <div id="batch-results" style="display:none; margin-top:1.2rem;">
+        <div style="display:flex; justify-content:space-between;
+                    align-items:center; margin-bottom:0.8rem;">
+        <span id="batch-count" style="color:#888; font-size:0.85rem;"></span>
+        <button onclick="exportResults()"
+                style="background:#2a2d3a; border:1px solid #3a3d4a;
+                        color:#e0e0e0; padding:0.4rem 0.9rem;
+                        border-radius:6px; cursor:pointer; font-size:0.82rem;">
+            ⬇ Exporter résultats
+        </button>
+        </div>
+        <div style="overflow-x:auto;">
+        <table id="batch-table">
+            <thead>
+            <tr>
+                <th>#</th>
+                <th>DAP</th>
+                <th>Taille</th>
+                <th>Milieu</th>
+                <th>Quintile prédit</th>
+                <th>Confiance</th>
+                <th>Probabilités</th>
+            </tr>
+            </thead>
+            <tbody id="batch-tbody"></tbody>
+        </table>
+        </div>
+    </div>
+    </div>
+
+  <button id="predict-btn" onclick="predict()">🔮 Prédire le quintile</button>
+
+  <!-- Résultat -->
+  <div id="result">
+    <div id="quintile-label" class="quintile-label"></div>
+    <div id="quintile-desc" class="description"></div>
+    <div class="prob-bars" id="prob-bars"></div>
+  </div>
+
+  <div id="error"></div>
+
+</div>
+
+<script>
+  const Q_COLORS = {
+    Q1: "#d62728", Q2: "#ff7f0e", Q3: "#bcbd22",
+    Q4: "#2ca02c", Q5: "#1f77b4"
+  };
+
+  async function predict() {
+    const btn = document.getElementById("predict-btn");
+    btn.disabled = true;
+    btn.textContent = "⏳ Calcul en cours...";
+    document.getElementById("error").style.display = "none";
+    document.getElementById("result").style.display = "none";
+
+    const ids = [
+      "DAP","DAP_G1","DAP_G01","DAP_G02","DAP_G03","DAP_G04",
+      "DAP_G05","DAP_G06","DAP_G07","DAP_G08","DAP_G09",
+      "DAP_G2","DAP_G3","DAP_G4","DAP_G5","DAP_G52",
+      "DAP_G6","DAP_G61","DAP_G63","DAP_G7","DAP_G8",
+      "DAP_G85","DAP_G9","DAP_G91","DAP_G92",
+      "taille_menage","age_cm"
+    ];
+
+    const payload = {};
+    for (const id of ids)
+      payload[id] = parseFloat(document.getElementById(id).value) || 0;
+
+    for (const id of ["milieu","sexe_cm","niveau_scolaire_cm",
+                       "type_activite_cm","secteur_activite_cm"])
+      payload[id] = parseFloat(document.getElementById(id).value);
+
+    try {
+      const res  = await fetch("http://127.0.0.1:5000/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (data.error) throw new Error(data.error);
+
+      // Afficher le résultat
+      const resultDiv = document.getElementById("result");
+      resultDiv.style.borderLeftColor = data.color;
+      resultDiv.style.display = "block";
+
+      document.getElementById("quintile-label").style.color = data.color;
+      document.getElementById("quintile-label").textContent = data.label;
+      document.getElementById("quintile-desc").textContent  = data.description;
+
+      // Barres de probabilité
+      const container = document.getElementById("prob-bars");
+      container.innerHTML = "";
+      for (const [key, prob] of Object.entries(data.probabilities)) {
+        const pct = (prob * 100).toFixed(1);
+        container.innerHTML += `
+          <div class="prob-row">
+            <span>${key}</span>
+            <div class="bar-bg">
+              <div class="bar-fill"
+                   style="width:${pct}%; background:${Q_COLORS[key]}">
+              </div>
+            </div>
+            <span class="prob-val">${pct}%</span>
+          </div>`;
+      }
+
+    } catch (err) {
+      const errDiv = document.getElementById("error");
+      errDiv.style.display = "block";
+      errDiv.textContent = "Erreur : " + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🔮 Prédire le quintile";
+    }
+  }
+
+    let batchData = [];   // stocke les résultats pour l'export
+
+    async function handleCSV(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        document.getElementById("csv-filename").textContent = file.name;
+        document.getElementById("batch-results").style.display = "none";
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const btn = document.getElementById("predict-btn");
+        btn.disabled = true;
+        btn.textContent = "⏳ Analyse du CSV...";
+
+        try {
+            const res  = await fetch("http://127.0.0.1:5000/predict_batch", {
+            method: "POST",
+            body: formData
+            });
+            const data = await res.json();
+
+            if (data.error) throw new Error(data.error);
+
+            batchData = data.predictions;
+            renderBatchTable(data.predictions);
+
+        } catch (err) {
+            const errDiv = document.getElementById("error");
+            errDiv.style.display = "block";
+            errDiv.textContent   = "Erreur batch : " + err.message;
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "🔮 Prédire le quintile";
+        }
+        }
+
+        function renderBatchTable(predictions) {
+        const tbody = document.getElementById("batch-tbody");
+        tbody.innerHTML = "";
+
+        // On récupère les valeurs du CSV affiché via FileReader
+        const file  = document.getElementById("csv-input").files[0];
+        const reader = new FileReader();
+
+        reader.onload = (e) => {
+            const lines = e.target.result.split("\n").filter(l => l.trim());
+            const headers = lines[0].split(",").map(h => h.trim());
+
+            const getVal = (row, col) => {
+            const idx = headers.indexOf(col);
+            return idx >= 0 ? (row[idx] || "—") : "—";
+            };
+
+            predictions.forEach((pred, i) => {
+            const row = lines[i + 1]?.split(",") || [];
+            const confidence = (pred.probabilities[`Q${pred.quintile}`] * 100).toFixed(1);
+
+            const probBar = Object.entries(pred.probabilities)
+                .map(([q, p]) => `
+                <div style="display:flex;align-items:center;gap:4px;font-size:0.75rem;">
+                    <span style="width:24px;color:${Q_COLORS[q]}">${q}</span>
+                    <div style="background:#2a2d3a;border-radius:3px;
+                                height:6px;width:80px;overflow:hidden;">
+                    <div style="width:${(p*100).toFixed(0)}%;height:100%;
+                                background:${Q_COLORS[q]};border-radius:3px;"></div>
+                    </div>
+                    <span style="color:#888">${(p*100).toFixed(0)}%</span>
+                </div>`).join("");
+
+            tbody.innerHTML += `
+                <tr>
+                <td style="color:#666">${i + 1}</td>
+                <td>${getVal(row, "DAP")}</td>
+                <td>${getVal(row, "taille_menage")}</td>
+                <td>${getVal(row, "milieu") === "1" ? "Urbain" : "Rural"}</td>
+                <td>
+                    <span class="q-badge" style="background:${pred.color}">
+                    ${pred.label}
+                    </span>
+                </td>
+                <td style="color:${pred.color}; font-weight:600">${confidence}%</td>
+                <td>${probBar}</td>
+                </tr>`;
+            });
+
+            document.getElementById("batch-count").textContent =
+            `${predictions.length} ménage(s) analysé(s)`;
+            document.getElementById("batch-results").style.display = "block";
+        };
+
+        reader.readAsText(file);
+        }
+
+        function downloadSample() {
+        const headers = [
+            "DAP","DAP_G1","DAP_G01","DAP_G02","DAP_G03","DAP_G04",
+            "DAP_G05","DAP_G06","DAP_G07","DAP_G08","DAP_G09",
+            "DAP_G2","DAP_G3","DAP_G4","DAP_G5","DAP_G52",
+            "DAP_G6","DAP_G61","DAP_G63","DAP_G7","DAP_G8",
+            "DAP_G85","DAP_G9","DAP_G91","DAP_G92",
+            "taille_menage","age_cm","milieu","sexe_cm",
+            "niveau_scolaire_cm","type_activite_cm","secteur_activite_cm"
+        ].join(",");
+
+        const rows = [
+            // Q1 typique
+            "6000,3200,800,400,300,700,300,200,200,150,150,150,500,800,200,100,150,100,50,300,100,50,100,70,30,6,45,2,1,1,1,1",
+            // Q3 typique
+            "12000,5000,900,700,400,700,400,300,300,200,200,300,1500,2000,500,200,400,250,150,800,300,200,400,300,100,4,42,1,1,3,1,5",
+            // Q5 typique
+            "35000,9000,1200,2000,800,1200,800,700,700,400,400,800,4000,5000,1500,800,2500,1500,1000,4000,1500,1000,3000,2000,1000,3,50,1,1,5,1,5"
+        ];
+
+        const csv  = [headers, ...rows].join("\n");
+        const blob = new Blob([csv], { type: "text/csv" });
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement("a");
+        a.href = url; a.download = "exemple_menages.csv"; a.click();
+        URL.revokeObjectURL(url);
+        }
+
+        function exportResults() {
+        if (!batchData.length) return;
+        const rows = batchData.map((p, i) => 
+            `${i+1},${p.quintile},"${p.label}",${
+            Object.values(p.probabilities).join(",")}`);
+        const header = "index,quintile,label,P_Q1,P_Q2,P_Q3,P_Q4,P_Q5";
+        const csv    = [header, ...rows].join("\n");
+        const blob   = new Blob([csv], { type: "text/csv" });
+        const url    = URL.createObjectURL(blob);
+        const a      = document.createElement("a");
+        a.href = url; a.download = "resultats_predictions.csv"; a.click();
+        URL.revokeObjectURL(url);
+    }
+</script>
+</body>
+</html>
